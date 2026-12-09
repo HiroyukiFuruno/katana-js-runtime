@@ -4,8 +4,9 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.96.0"
 license = "MIT"
+description = "Shared V8 script execution runtime for KatanA renderers"
 repository = "https://github.com/HiroyukiFuruno/katana-js-runtime"
-publish = false
+publish = ["crates-io"]
 
 [workspace]
 resolver = "2"
