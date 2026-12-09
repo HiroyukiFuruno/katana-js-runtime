@@ -1,6 +1,89 @@
+use std::{
+    collections::BTreeMap,
+    sync::{Mutex, mpsc},
+};
+
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Metadata, Subscriber};
+
 use crate::JsRuntime;
+use crate::private_v8 as v8;
 
 use super::{DiagramRuntimeScript, exception_message, required};
+
+const CAPTURE_TARGET: &str = "katana_render_runtime::mermaid_classic_capture";
+static EVALUATION_TRACE: Mutex<()> = Mutex::new(());
+
+#[test]
+fn emits_original_script_bytes_and_completion_for_an_owned_script() -> Result<(), String> {
+    let _guard = EVALUATION_TRACE
+        .lock()
+        .expect("script evaluation test lock");
+    let script = DiagramRuntimeScript::owned("capture.js", "diagramValue + 1".to_owned());
+    let (sender, events) = mpsc::channel();
+    let output = tracing::subscriber::with_default(CaptureSubscriber(sender), || {
+        JsRuntime::with_context(|scope| {
+            let source = v8::String::new(scope, "globalThis.diagramValue = 41")
+                .ok_or("failed to allocate the initial JavaScript source")?;
+            let name =
+                v8::String::new(scope, "setup.js").ok_or("failed to allocate the source name")?;
+            let setup = JsRuntime::compile_with_origin(scope, source, name)
+                .ok_or("failed to compile the setup JavaScript")?;
+            setup.run(scope).ok_or("failed to initialize the context")?;
+            JsRuntime::evaluate(scope, &script)
+        })
+    })?;
+
+    assert_eq!(output, "42");
+    let expected = [
+        BTreeMap::from([
+            ("phase", "script".to_owned()),
+            ("name", script.name().to_owned()),
+            ("code", script.code().to_owned()),
+        ]),
+        BTreeMap::from([("phase", "complete".to_owned())]),
+    ];
+    assert_eq!(events.try_iter().collect::<Vec<_>>(), expected);
+    Ok(())
+}
+
+struct CaptureSubscriber(mpsc::Sender<BTreeMap<&'static str, String>>);
+
+impl Subscriber for CaptureSubscriber {
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        metadata.target() == CAPTURE_TARGET && metadata.is_event()
+    }
+
+    fn new_span(&self, _attributes: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
+    }
+
+    fn record(&self, _span: &Id, _record: &Record<'_>) {}
+    fn record_follows_from(&self, _span: &Id, _follows: &Id) {}
+    fn enter(&self, _span: &Id) {}
+    fn exit(&self, _span: &Id) {}
+
+    fn event(&self, event: &Event<'_>) {
+        assert_eq!(*event.metadata().level(), tracing::Level::TRACE);
+        let mut fields = CapturedFields::default();
+        event.record(&mut fields);
+        self.0.send(fields.0).expect("capture receiver available");
+    }
+}
+
+#[derive(Default)]
+struct CapturedFields(BTreeMap<&'static str, String>);
+
+impl Visit for CapturedFields {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        assert!(self.0.insert(field.name(), value.to_owned()).is_none());
+    }
+
+    fn record_debug(&mut self, field: &Field, _: &dyn std::fmt::Debug) {
+        panic!("expected a typed string for field {}", field.name());
+    }
+}
 
 #[test]
 fn renders_plain_script_value() {
@@ -80,6 +163,10 @@ fn allocation_helper_is_error_first() {
 }
 
 fn render(scripts: &[DiagramRuntimeScript<'_>]) -> Result<String, String> {
+    // WHY: subscriberの切替中に別ケースから同じtracing callsiteを実行しない。
+    let _guard = EVALUATION_TRACE
+        .lock()
+        .expect("script evaluation test lock");
     JsRuntime::with_context(|scope| {
         let mut rendered = String::new();
         for script in scripts {
