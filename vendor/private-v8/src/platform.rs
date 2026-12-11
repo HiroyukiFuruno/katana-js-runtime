@@ -17,6 +17,10 @@ unsafe extern "C" {
     thread_pool_size: int,
     idle_task_support: bool,
   ) -> *mut Platform;
+  #[cfg(target_os = "macos")]
+  fn v8__Platform__NewSingleThreadedDefaultPlatform(
+    idle_task_support: bool,
+  ) -> *mut Platform;
 }
 
 impl Platform {
@@ -49,6 +53,14 @@ impl Platform {
         thread_pool_size.min(Self::MAX_WORKER_THREADS) as i32,
         idle_task_support,
       ))
+    }
+  }
+
+  #[cfg(target_os = "macos")]
+  pub(crate) fn new_single_threaded() -> UniqueRef<Self> {
+    // SAFETY: 呼び出し元でsingle-threadedを設定済み。SDKが渡す所有権を引き受ける。
+    unsafe {
+      UniqueRef::from_raw(v8__Platform__NewSingleThreadedDefaultPlatform(false))
     }
   }
 

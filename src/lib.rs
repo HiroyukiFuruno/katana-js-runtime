@@ -24,7 +24,16 @@ pub struct JsRuntime;
 impl JsRuntime {
     pub fn initialize() {
         V8_INIT.get_or_init(|| {
+            #[cfg(target_os = "macos")]
+            let platform = {
+                // WHY: macOSでは背景プールを持たせず、HTML初回表示で使う常駐メモリを抑える。
+                private_v8::V8::configure_single_threaded();
+                private_v8::Platform::new_single_threaded().make_shared()
+            };
+
+            #[cfg(not(target_os = "macos"))]
             let platform = private_v8::Platform::new(0, false).make_shared();
+
             private_v8::V8::initialize_platform(platform);
             private_v8::V8::initialize();
         });

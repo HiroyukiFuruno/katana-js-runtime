@@ -5,6 +5,8 @@ use std::sync::Mutex;
 
 unsafe extern "C" {
   fn v8__V8__InitializePlatform(platform: *mut Platform);
+  #[cfg(target_os = "macos")]
+  fn v8__V8__SetFlagsFromString(flags: *const std::ffi::c_char, length: usize);
   fn v8__V8__Initialize();
 }
 
@@ -21,6 +23,15 @@ static GLOBAL_STATE: Mutex<GlobalState> = Mutex::new(Uninitialized);
 pub struct V8;
 
 impl V8 {
+  #[cfg(target_os = "macos")]
+  pub(crate) fn configure_single_threaded() {
+    let flags = b"--single-threaded";
+    // SAFETY: 初期化前に一度だけ、既存SDKが受け取る静的な引数と長さを渡す。
+    unsafe {
+      v8__V8__SetFlagsFromString(flags.as_ptr().cast(), flags.len());
+    }
+  }
+
   pub fn assert_initialized() {
     let global_state_guard = GLOBAL_STATE.lock().unwrap();
     match *global_state_guard {
