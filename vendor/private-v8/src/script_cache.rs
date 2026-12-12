@@ -86,3 +86,6 @@ pub(crate) unsafe fn compile<'s>(
         unsafe { !(*v8__ScriptCompiler__Source__GetCachedData(source.0.as_ptr())).rejected };
     Some((script, accepted))
 }
+
+#[cfg(test)]
+mod tests;
