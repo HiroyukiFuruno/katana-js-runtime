@@ -22,6 +22,32 @@ pub type ExecutionScope<'pin, 'scope, 'object, 'isolate> = private_v8::PinnedRef
 pub struct JsRuntime;
 
 impl JsRuntime {
+    /// 実行中の V8 が受理できるコードキャッシュの互換性タグを返す。
+    pub fn cached_data_version_tag() -> u32 {
+        Self::initialize();
+        private_v8::script_cache::version_tag()
+    }
+
+    /// 信頼済みの固定スクリプト用キャッシュを使ってコンパイルする。
+    /// 戻り値の bool は V8 がキャッシュを受理したかを示す。
+    ///
+    /// # Safety
+    /// `cache` は信頼できる生成過程で作られた V8 コードキャッシュであり、
+    /// `source` とこの API の `origin_name` および origin 設定に正確に対応しなければならない。
+    /// 現在の V8 の互換性タグを検証し、生成時と互換性のある実行環境で使用すること。
+    /// 外部入力や改変可能なデータを渡してはならない。互換性タグの一致だけでは信頼性を保証しない。
+    pub unsafe fn compile_with_trusted_cache<'scope>(
+        scope: &mut private_v8::PinScope<'scope, '_>,
+        source: private_v8::Local<'scope, private_v8::String>,
+        origin_name: private_v8::Local<'scope, private_v8::String>,
+        cache: &[u8],
+    ) -> Option<(private_v8::Local<'scope, private_v8::Script>, bool)> {
+        // SAFETY: The caller guarantees the documented cache contract.
+        unsafe {
+            v8_script::ScriptCompiler::compile_with_trusted_cache(scope, source, origin_name, cache)
+        }
+    }
+
     pub fn initialize() {
         V8_INIT.get_or_init(|| {
             #[cfg(target_os = "macos")]
