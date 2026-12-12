@@ -40,6 +40,7 @@ mod private;
 mod property_attribute;
 mod scope;
 mod script;
+pub(crate) mod script_cache;
 mod string;
 mod support;
 mod value;
