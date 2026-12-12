@@ -16,7 +16,7 @@ struct Source {
     consume_cache_task: usize,
     compile_hint_callback: usize,
     compile_hint_callback_data: usize,
-    compilation_details: [usize; 3],
+    compilation_details: MaybeUninit<[usize; 3]>,
 }
 
 #[repr(C)]
@@ -46,10 +46,12 @@ unsafe extern "C" {
     fn v8__ScriptCompiler__CachedDataVersionTag() -> u32;
 }
 
-impl Drop for Source {
+struct SourceGuard<'a>(&'a mut MaybeUninit<Source>);
+
+impl Drop for SourceGuard<'_> {
     fn drop(&mut self) {
-        // SAFETY: The paired V8 constructor initialized this Source.
-        unsafe { v8__ScriptCompiler__Source__DESTRUCT(self) };
+        // SAFETY: The guard is only created after construction by V8.
+        unsafe { v8__ScriptCompiler__Source__DESTRUCT(self.0.as_mut_ptr()) };
     }
 }
 
@@ -66,19 +68,21 @@ pub(crate) unsafe fn compile<'s>(
 ) -> Option<(Local<'s, Script>, bool)> {
     let size = i32::try_from(cache.len()).ok()?;
     let mut buffer = MaybeUninit::<Source>::uninit();
-    // SAFETY: Source adopts CachedData; its borrowed bytes outlive Source.
-    let mut source = unsafe {
+    // SAFETY: V8 constructs and owns the Source in this storage. Rust never
+    // reads or moves its fields, including any uninitialized C++ padding.
+    unsafe {
         let data = v8__ScriptCompiler__CachedData__NEW(cache.as_ptr(), size);
         v8__ScriptCompiler__Source__CONSTRUCT(&mut buffer, &*text, origin, data);
-        buffer.assume_init()
     };
+    let source = SourceGuard(&mut buffer);
     // SAFETY: Caller guarantees the cache is trusted and matches text and origin.
     let script = unsafe {
         scope.cast_local(|scope| {
-            v8__ScriptCompiler__Compile(scope.get_current_context(), &mut source, 1, 0)
+            v8__ScriptCompiler__Compile(scope.get_current_context(), source.0.as_mut_ptr(), 1, 0)
         })
     }?;
     // SAFETY: Source owns the cached data until it is dropped.
-    let accepted = unsafe { !(*v8__ScriptCompiler__Source__GetCachedData(&source)).rejected };
+    let accepted =
+        unsafe { !(*v8__ScriptCompiler__Source__GetCachedData(source.0.as_ptr())).rejected };
     Some((script, accepted))
 }
