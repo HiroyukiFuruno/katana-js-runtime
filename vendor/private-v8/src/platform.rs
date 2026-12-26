@@ -58,7 +58,7 @@ impl Platform {
 
   #[cfg(target_os = "macos")]
   pub(crate) fn new_single_threaded() -> UniqueRef<Self> {
-    // SAFETY: 呼び出し元でsingle-threadedを設定済み。SDKが渡す所有権を引き受ける。
+    /* SAFETY: 呼び出し元でsingle-threadedを設定済み。SDKが渡す所有権を引き受ける。 */
     unsafe {
       UniqueRef::from_raw(v8__Platform__NewSingleThreadedDefaultPlatform(false))
     }

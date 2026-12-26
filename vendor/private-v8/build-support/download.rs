@@ -47,8 +47,12 @@ fn copy_cached_archive(
   cache_key: Option<&str>,
   expected_archive_sha256: Option<&str>,
 ) -> bool {
-  let Ok(cargo_home) = home::cargo_home() else {
-    return false;
+  let cargo_home = match home::cargo_home() {
+    Ok(directory) => directory,
+    Err(error) => {
+      println!("cargo:warning=V8 cache directory unavailable: {error}");
+      return false;
+    }
   };
   let cache_dir = cargo_home.join(".rusty_v8");
   let cache_paths = cached_archive_paths(&cache_dir, url, cache_key);
@@ -161,7 +165,7 @@ fn install_download(
     &ArtifactChecksum {
       url: url.to_string(),
       archive_sha256: Some(archive_sha256),
-      sha256: sha256_hex_of_file(filename).ok(),
+      sha256: Some(sha256_hex_of_file(filename)?),
     },
   )
   .map_err(|error| error.to_string())?;

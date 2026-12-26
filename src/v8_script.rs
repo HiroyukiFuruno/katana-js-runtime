@@ -8,8 +8,8 @@ impl ScriptCompiler {
         cache: &[u8],
     ) -> Option<(v8::Local<'scope, v8::Script>, bool)> {
         let origin = Self::origin(scope, origin_name);
-        // SAFETY: The caller guarantees the trusted cache contract.
-        unsafe { v8::script_cache::compile(scope, source, &origin, cache) }
+        /* SAFETY: The caller guarantees the trusted cache contract. */
+        unsafe { v8::script_cache::ScriptCache::compile(scope, source, &origin, cache) }
     }
 
     pub(crate) fn compile_with_origin<'scope>(

@@ -7,7 +7,8 @@ use super::archive_urls::{
   resolve_binding_source,
 };
 use super::artifact_download::try_download_artifact;
-use super::checksum::{krr_release_binding_sha256, verify_pinned_source};
+use super::checksum::verify_pinned_source;
+use super::release_artifacts::krr_release_binding_sha256;
 use super::env_bool;
 use super::prebuilt_artifact::{
   build_dir, prebuilt_features_suffix, prebuilt_profile,

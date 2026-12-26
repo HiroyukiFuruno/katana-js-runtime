@@ -128,7 +128,9 @@ fn assert_shared_ptr_use_count_eq<T: Shared>(
 ) {
   let mut actual = T::use_count(shared_ptr);
   let ok = match long::try_from(expected) {
-    Err(_) => false, // Non-`long` value can never match actual use count.
+    Err(error) => panic!(
+      "{wrapper_type_name} expected count {expected} is out of range: {error}"
+    ),
     Ok(expected) if actual == expected => true, // Fast path.
     Ok(expected) => {
       pub const RETRY_TIMEOUT: Duration = Duration::from_secs(1);

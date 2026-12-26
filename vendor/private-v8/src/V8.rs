@@ -26,7 +26,7 @@ impl V8 {
   #[cfg(target_os = "macos")]
   pub(crate) fn configure_single_threaded() {
     let flags = b"--single-threaded";
-    // SAFETY: 初期化前に一度だけ、既存SDKが受け取る静的な引数と長さを渡す。
+    /* SAFETY: 初期化前に一度だけ、既存SDKが受け取る静的な引数と長さを渡す。 */
     unsafe {
       v8__V8__SetFlagsFromString(flags.as_ptr().cast(), flags.len());
     }

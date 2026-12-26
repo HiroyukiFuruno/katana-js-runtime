@@ -20,7 +20,18 @@ pub(super) struct ArtifactChecksum {
 }
 
 pub(super) fn read_checksum(path: &Path) -> Option<ArtifactChecksum> {
-  let content = fs::read_to_string(path).ok()?;
+  let content = match fs::read_to_string(path) {
+    Ok(content) => content,
+    Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+    Err(error) => {
+      println!("cargo:warning=Cannot read {}: {error}", path.display());
+      return None;
+    }
+  };
+  parse_checksum(content)
+}
+
+fn parse_checksum(content: String) -> Option<ArtifactChecksum> {
   if !content.starts_with("url ") {
     /* Legacy format: the file holds nothing but the source URL. */
     return Some(ArtifactChecksum {
@@ -85,8 +96,12 @@ pub(super) fn write_checksum(
 /// release asset, or on the plain file when the source is not gzipped.
 /// A set-but-empty variable counts as unset, like the boolean toggles.
 pub(super) fn pinned_archive_sha256() -> BuildResult<Option<String>> {
-  let Ok(value) = env::var("RUSTY_V8_ARCHIVE_SHA256") else {
-    return Ok(None);
+  let value = match env::var("RUSTY_V8_ARCHIVE_SHA256") {
+    Ok(value) => value,
+    Err(env::VarError::NotPresent) => return Ok(None),
+    Err(env::VarError::NotUnicode(_)) => {
+      return Err("RUSTY_V8_ARCHIVE_SHA256 is not valid Unicode".into());
+    }
   };
   if value.is_empty() {
     return Ok(None);
@@ -103,36 +118,6 @@ pub(super) fn pinned_archive_sha256() -> BuildResult<Option<String>> {
     .into());
   }
   Ok(Some(value))
-}
-
-pub(super) fn krr_release_archive_sha256(target: &str) -> Option<&'static str> {
-  match target {
-    "aarch64-apple-darwin" => {
-      Some("a4a5484444ad4b5f10dc7bed141236dd9dbeabf2006d14520f19b935d4db4227")
-    }
-    "x86_64-unknown-linux-gnu" => {
-      Some("b6683e9afcb77fbd8cb2c3acf45d34d52029ab216b332522c95179c12f0fed3c")
-    }
-    "x86_64-pc-windows-msvc" => {
-      Some("0b17ca072bae37dd4ff00e6014d2b413becb031c9342ee11cb8226a5881f62b2")
-    }
-    _ => None,
-  }
-}
-
-pub(super) fn krr_release_binding_sha256(target: &str) -> Option<&'static str> {
-  match target {
-    "aarch64-apple-darwin" => {
-      Some("b9d5652ebca515eb2bf4c2ee4a6551b2567117b5aa720f430d2032616dd7e3b5")
-    }
-    "x86_64-unknown-linux-gnu" => {
-      Some("3e4d5fecdbe0f98a6017e69d7ca82519a77fb032c5eb5e4cdbecdd3e2ec519d5")
-    }
-    "x86_64-pc-windows-msvc" => {
-      Some("4fbdc0fbb831ff7b26962f0273d77a66fbc3bbb596fbe9e9022c0128f8c88099")
-    }
-    _ => None,
-  }
 }
 
 /// With a hash pinned, check a local source archive against it before use.
@@ -187,7 +172,13 @@ pub(super) fn verify_recorded_file_hash(
     );
     return false;
   };
-  let actual = sha256_hex_of_file(filename).unwrap_or_default();
+  let actual = match sha256_hex_of_file(filename) {
+    Ok(digest) => digest,
+    Err(error) => {
+      println!("cargo:warning=Cannot read cached artifact: {error}");
+      return false;
+    }
+  };
   if actual.eq_ignore_ascii_case(recorded_hash) {
     return true;
   }

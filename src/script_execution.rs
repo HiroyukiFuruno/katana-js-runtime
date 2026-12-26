@@ -4,6 +4,7 @@ use crate::{ExecutionScope as DiagramTryCatchScope, private_v8 as v8, v8_script:
 
 const SOURCE_ALLOC_ERR: &str = "source allocation failed";
 const FILENAME_ALLOC_ERR: &str = "filename allocation failed";
+const MAX_MICROTASK_CHECKPOINTS: usize = 64;
 
 pub struct DiagramRuntimeScript<'a> {
     pub(crate) name: &'static str,
@@ -34,30 +35,34 @@ impl<'a> DiagramRuntimeScript<'a> {
     }
 }
 
-pub(crate) fn evaluate(
-    scope: &mut DiagramTryCatchScope<'_, '_, '_, '_>,
-    script: &DiagramRuntimeScript<'_>,
-) -> Result<String, String> {
-    let script_code = script.code.as_ref();
-    tracing::event!(
-        target: "katana_render_runtime::mermaid_classic_capture",
-        tracing::Level::TRACE,
-        phase = "script",
-        name = script.name,
-        code = script_code,
-    );
-    let source = required(v8::String::new(scope, script_code), SOURCE_ALLOC_ERR)?;
-    let origin_name = required(v8::String::new(scope, script.name), FILENAME_ALLOC_ERR)?;
-    let script = ScriptCompiler::compile_with_origin(scope, source, origin_name)
-        .ok_or_else(|| exception_message(scope))?;
-    let value = script.run(scope).ok_or_else(|| exception_message(scope))?;
-    let resolved = resolve_value(scope, value)?;
-    tracing::event!(
-        target: "katana_render_runtime::mermaid_classic_capture",
-        tracing::Level::TRACE,
-        phase = "complete",
-    );
-    Ok(resolved)
+pub(crate) struct ScriptExecution;
+
+impl ScriptExecution {
+    pub(crate) fn evaluate(
+        scope: &mut DiagramTryCatchScope<'_, '_, '_, '_>,
+        script: &DiagramRuntimeScript<'_>,
+    ) -> Result<String, String> {
+        let script_code = script.code.as_ref();
+        tracing::event!(
+            target: "katana_render_runtime::mermaid_classic_capture",
+            tracing::Level::TRACE,
+            phase = "script",
+            name = script.name,
+            code = script_code,
+        );
+        let source = required(v8::String::new(scope, script_code), SOURCE_ALLOC_ERR)?;
+        let origin_name = required(v8::String::new(scope, script.name), FILENAME_ALLOC_ERR)?;
+        let script = ScriptCompiler::compile_with_origin(scope, source, origin_name)
+            .ok_or_else(|| exception_message(scope))?;
+        let value = script.run(scope).ok_or_else(|| exception_message(scope))?;
+        let resolved = resolve_value(scope, value)?;
+        tracing::event!(
+            target: "katana_render_runtime::mermaid_classic_capture",
+            tracing::Level::TRACE,
+            phase = "complete",
+        );
+        Ok(resolved)
+    }
 }
 
 fn resolve_value(
@@ -79,7 +84,7 @@ fn drain_microtasks(
     scope: &mut DiagramTryCatchScope<'_, '_, '_, '_>,
     promise: v8::Local<'_, v8::Promise>,
 ) {
-    for _ in 0..64 {
+    for _ in 0..MAX_MICROTASK_CHECKPOINTS {
         scope.as_mut().perform_microtask_checkpoint();
         if promise.state() != v8::PromiseState::Pending {
             return;

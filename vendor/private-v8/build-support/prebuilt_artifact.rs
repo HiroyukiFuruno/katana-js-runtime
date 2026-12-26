@@ -2,7 +2,8 @@ use super::archive_urls::{
   archive_urls, artifact_cache_key, artifact_url_candidates,
 };
 use super::artifact_download::download_artifact;
-use super::checksum::{krr_release_archive_sha256, pinned_archive_sha256};
+use super::checksum::pinned_archive_sha256;
+use super::release_artifacts::krr_release_archive_sha256;
 use super::env_bool;
 use super::BuildResult;
 use std::env;
