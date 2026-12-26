@@ -99,11 +99,6 @@ impl HandleHost {
     );
   }
 
-  #[allow(dead_code)]
-  fn match_isolate(self, isolate: &Isolate) -> bool {
-    self.match_host(isolate.into(), Some(isolate))
-  }
-
   pub(super) fn assert_match_isolate(self, isolate: &Isolate) {
     self.assert_match_host(isolate.into(), Some(isolate));
   }
@@ -114,11 +109,5 @@ impl HandleHost {
       Self::Isolate(ile) => ile,
       Self::DisposedIsolate => panic!("attempt to access disposed Isolate"),
     }
-  }
-
-  #[allow(dead_code)]
-  pub(super) fn get_isolate_handle(self) -> IsolateHandle {
-    let isolate = unsafe { Isolate::from_non_null(self.get_isolate()) };
-    isolate.thread_safe_handle()
   }
 }

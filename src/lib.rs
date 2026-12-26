@@ -25,7 +25,7 @@ impl JsRuntime {
     /// 実行中の V8 が受理できるコードキャッシュの互換性タグを返す。
     pub fn cached_data_version_tag() -> u32 {
         Self::initialize();
-        private_v8::script_cache::version_tag()
+        private_v8::script_cache::ScriptCache::version_tag()
     }
 
     /// 信頼済みの固定スクリプト用キャッシュを使ってコンパイルする。
@@ -42,7 +42,7 @@ impl JsRuntime {
         origin_name: private_v8::Local<'scope, private_v8::String>,
         cache: &[u8],
     ) -> Option<(private_v8::Local<'scope, private_v8::Script>, bool)> {
-        // SAFETY: The caller guarantees the documented cache contract.
+        /* SAFETY: The caller guarantees the documented cache contract. */
         unsafe {
             v8_script::ScriptCompiler::compile_with_trusted_cache(scope, source, origin_name, cache)
         }
@@ -52,7 +52,7 @@ impl JsRuntime {
         V8_INIT.get_or_init(|| {
             #[cfg(target_os = "macos")]
             let platform = {
-                // WHY: macOSでは背景プールを持たせず、HTML初回表示で使う常駐メモリを抑える。
+                /* WHY: macOSでは背景プールを持たせず、HTML初回表示で使う常駐メモリを抑える。 */
                 private_v8::V8::configure_single_threaded();
                 private_v8::Platform::new_single_threaded().make_shared()
             };
@@ -94,6 +94,6 @@ impl JsRuntime {
         scope: &mut ExecutionScope<'_, '_, '_, '_>,
         script: &DiagramRuntimeScript<'_>,
     ) -> Result<String, String> {
-        script_execution::evaluate(scope, script)
+        script_execution::ScriptExecution::evaluate(scope, script)
     }
 }

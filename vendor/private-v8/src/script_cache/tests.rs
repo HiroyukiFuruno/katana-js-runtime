@@ -11,13 +11,13 @@ unsafe extern "C" {
 }
 
 fn generate_cache(script: Local<'_, Script>) -> Option<Vec<u8>> {
-    // SAFETY: V8 returns compilation data owned by the caller for this live script.
+    /* SAFETY: V8 returns compilation data owned by the caller for this live script. */
     let cache = unsafe {
         NonNull::new(v8__UnboundScript__CreateCodeCache(
             v8__Script__GetUnboundScript(&*script),
         ))
     }?;
-    // SAFETY: The bytes remain readable until the generated cache is deleted.
+    /* SAFETY: The bytes remain readable until the generated cache is deleted. */
     let bytes = unsafe {
         let data = cache.as_ref();
         usize::try_from(data.length)
@@ -25,7 +25,7 @@ fn generate_cache(script: Local<'_, Script>) -> Option<Vec<u8>> {
             .filter(|length| *length > 0 && !data.data.is_null())
             .map(|length| std::slice::from_raw_parts(data.data, length).to_vec())
     };
-    // SAFETY: This is the owned result of CreateCodeCache and is deleted once.
+    /* SAFETY: This is the owned result of CreateCodeCache and is deleted once. */
     unsafe { v8__ScriptCompiler__CachedData__DELETE(cache.as_ptr()) };
     bytes
 }
@@ -46,7 +46,7 @@ fn trusted_cache_executes_the_fixed_source_in_another_isolate() -> Result<(), &'
         assert_eq!(JsRuntime::cached_data_version_tag(), version);
         let source = v8::String::new(scope, SOURCE).ok_or("missing script source")?;
         let origin = v8::String::new(scope, ORIGIN).ok_or("missing script origin")?;
-        // SAFETY: This cache was generated above from the exact source and origin.
+        /* SAFETY: This cache was generated above from the exact source and origin. */
         let (script, accepted) =
             unsafe { JsRuntime::compile_with_trusted_cache(scope, source, origin, &cache) }
                 .ok_or("failed to compile the cached script")?;

@@ -20,13 +20,6 @@ impl DataError {
       actual: type_name::<A>(),
     }
   }
-
-  #[allow(dead_code)]
-  pub(crate) fn no_data<E: 'static>() -> Self {
-    Self::NoData {
-      expected: type_name::<E>(),
-    }
-  }
 }
 
 impl Display for DataError {

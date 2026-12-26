@@ -163,7 +163,7 @@ fn allocation_helper_is_error_first() {
 }
 
 fn render(scripts: &[DiagramRuntimeScript<'_>]) -> Result<String, String> {
-    // WHY: subscriberの切替中に別ケースから同じtracing callsiteを実行しない。
+    /* WHY: subscriberの切替中に別ケースから同じtracing callsiteを実行しない。 */
     let _guard = EVALUATION_TRACE
         .lock()
         .expect("script evaluation test lock");

@@ -89,13 +89,13 @@ mod tests {
   /// assigning a value to a variable with an explicitly stated type is that the
   /// latter allows coercions and dereferencing to change the type, whereas
   /// `AssertTypeOf` requires the compared types to match exactly.
-  struct AssertTypeOf<'a, T>(#[allow(dead_code)] &'a T);
+  struct AssertTypeOf<'a, T>(&'a T);
   impl<T> AssertTypeOf<'_, T> {
     pub fn is<A>(self)
     where
       (A, T): SameType,
     {
-      assert_eq!(type_name::<A>(), type_name::<T>());
+      assert_eq!(type_name::<A>(), std::any::type_name_of_val(self.0));
     }
   }
 
